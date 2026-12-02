@@ -21,7 +21,7 @@ check_commit() {
   short=$(git rev-parse --short "$c")
   git diff-tree --no-commit-id --name-only -r --root "$c" | while read -r f; do
     case "$f" in
-      out/* | *.bundle | .env | .env.* | */.env | *.pem | *.key | *id_rsa*) echo "$short: file must not be published: $f" ;;
+      out/* | notes/* | *.bundle | .env | .env.* | */.env | *.pem | *.key | *id_rsa*) echo "$short: file must not be published: $f" ;;
     esac
   done
   text="$(git show --format= --no-color --unified=0 "$c" | grep '^+' | grep -v '^+++' | sed 's/^+//')
