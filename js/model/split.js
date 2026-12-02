@@ -1,5 +1,4 @@
-// Splits data into publishable learning content and personal knowledge (decision by user:
-// both published for now; later only content — then data/knowledge.json is simply removed).
+// Splits data into learning content and personal knowledge (data/content.json, data/knowledge.json).
 import { VERSION, emptyData } from './data.js';
 
 const PERSONAL_RELATION = (r) => r.type === 'confuses';

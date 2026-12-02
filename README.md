@@ -15,7 +15,7 @@ A tool for collecting and investigating learning data while the real learning ap
 - **Notes tab:** open questions and discoveries; suggested relations to check (from imports)
 - **Settings:** export backup, add data (merge), restore (replace), tags
 
-Open questions and limitations for the next review: `docs/grooming.md`.
+How the app and its data are built: `docs/architecture.md`.
 
 **Backups:** the data lives only in this app on this device. Export regularly (reminder after 14 days).
 Safari and the Home Screen app keep separate data — use the installed app.
