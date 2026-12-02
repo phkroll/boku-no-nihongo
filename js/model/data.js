@@ -49,7 +49,7 @@ export function emptyData() {
   return {
     version: VERSION,
     kanji: [], words: [], grammar: [], sentences: [], notes: [],
-    relations: [], ratings: [], tags: [], imports: [],
+    relations: [], ratings: [], tags: [], imports: [], decks: [],
     meta: {},
   };
 }

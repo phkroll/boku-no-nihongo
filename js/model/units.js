@@ -1,6 +1,7 @@
 // Create, change and delete units (kanji, words, grammar points, sentences, notes) and their parts.
 import { COLLECTION, getUnit, newId, nowIso, normalize, parseRef } from './data.js';
 import { removeUnitReferences, clearReadingUses } from './relations.js';
+import { removeFromAllDecks } from './decks.js';
 
 const trimmed = (v) => (typeof v === 'string' ? v.trim() : v);
 
@@ -71,6 +72,7 @@ export function updateUnit(data, ref, fields, { now = nowIso() } = {}) {
 export function deleteUnit(data, ref) {
   const { kind, id } = parseRef(ref);
   removeUnitReferences(data, ref);
+  removeFromAllDecks(data, ref);
   const list = COLLECTION[kind];
   data[list] = data[list].filter((u) => u.id !== id);
 }

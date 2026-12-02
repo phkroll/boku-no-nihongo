@@ -12,6 +12,7 @@ export function splitData(data) {
     sentences: data.sentences,
     relations: data.relations.filter((r) => !PERSONAL_RELATION(r)),
     tags: data.tags,
+    decks: data.decks,
   };
   const knowledge = {
     ...emptyData(),

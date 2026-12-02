@@ -374,3 +374,24 @@ test('new relation: the entry you came from is fixed, types are explained', () =
   assert.match(text(root), /Related/);
   assert.match(text(root), /any other connection/i);
 });
+
+test('decks: list filter in deck order with lesson, entry shows its decks, settings lists them', async () => {
+  const { d, refs } = sampleData();
+  const { addDeck, addToDeck } = await import('../js/model/decks.js');
+  const deck = addDeck(d, { name: 'Tae Kim' });
+  addToDeck(d, deck.id, refs.w, { lesson: 'Verbs', notes: 'deck note' });
+  const list = page();
+  screens.list.render(list, makeCtx(d), { kind: 'word', deck: deck.id });
+  assert.match(text(list), /寝る/);
+  assert.match(text(list), /Verbs/);
+  assert.doesNotMatch(text(list), /ビール/);
+  const detail = page();
+  screens.detail.render(detail, makeCtx(d), { ref: refs.w });
+  assert.match(text(detail), /Decks/);
+  assert.match(text(detail), /Tae Kim · Verbs/);
+  assert.match(text(detail), /deck note/);
+  const settings = page();
+  screens.settings.render(settings, makeCtx(d), {});
+  assert.match(text(settings), /Tae Kim/);
+  assert.match(text(settings), /1 word/);
+});

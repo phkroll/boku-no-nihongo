@@ -148,6 +148,8 @@ export function mergeImport(data, incomingRaw, { file = '', now = nowIso() } = {
     else if (!same(u[list], part[list])) report.conflicts.push({ ref: makeRef(kind, u.id), field: list, mine: u[list], theirs: part[list] });
   }
 
+  mergeDecks(data, incoming.decks, { mapRef, record, report });
+
   const relationMap = new Map();
   for (const r of incoming.relations) {
     const sameId = data.relations.find((x) => x.id === r.id);
@@ -196,6 +198,29 @@ export function mergeImport(data, incomingRaw, { file = '', now = nowIso() } = {
   record.report = { conflicts: report.conflicts, duplicates: report.duplicates, checks: report.checks };
   data.imports.push(record);
   return report;
+}
+
+// Decks match by id, else by name + source; members are linked to the local units, missing ones appended.
+function mergeDecks(data, decks, { mapRef, record, report }) {
+  for (const deck of decks) {
+    let local = data.decks.find((d) => d.id === deck.id)
+      ?? data.decks.find((d) => normalize(d.name) === normalize(deck.name) && (d.source ?? '') === (deck.source ?? ''));
+    if (!local) {
+      const id = data.decks.some((d) => d.id === deck.id) ? newId() : deck.id;
+      local = { ...clone(deck), id, members: [], importId: record.id };
+      data.decks.push(local);
+      report.added += 1;
+    } else {
+      report.skipped += 1;
+    }
+    for (const m of deck.members ?? []) {
+      const ref = mapRef(m.ref);
+      if (!ref || ref === UNKNOWN) continue;
+      const have = local.members.find((x) => x.ref === ref);
+      if (!have) local.members.push({ ...clone(m), ref });
+      else for (const [k, v] of Object.entries(m)) if (!(k in have)) have[k] = clone(v);
+    }
+  }
 }
 
 function fillNotes(local, incoming) {

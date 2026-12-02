@@ -1,6 +1,7 @@
 import { UNKNOWN, VERB_GROUPS, WORD_CLASSES, getUnit, makeRef, parseRef, visibleMeanings } from '../model/data.js';
 import { deleteUnit, splitMeaning, updateUnit } from '../model/units.js';
 import { relationsOf } from '../model/relations.js';
+import { addDeck, addToDeck, decksOf, removeFromDeck } from '../model/decks.js';
 import { calculatedRelations } from '../model/calculated.js';
 import { KIND_UI, STATE_LABEL, classTag } from './kinds.js';
 import { h, topBar, link, section, jp, badge, button, errorLine, fill } from './dom.js';
@@ -99,6 +100,44 @@ function relationsSection(ctx, ref) {
     link(`#/relation/new?with=${encodeURIComponent(ref)}`, '+ Add relation', 'button-link'));
 }
 
+// The decks that hold this entry, with what each deck says about it; add to / remove from a deck.
+function decksSection(ctx, ref, error) {
+  const { kind } = parseRef(ref);
+  const here = decksOf(ctx.data, ref);
+  const reload = () => ctx.go(`#/u/${encodeURIComponent(ref)}`, { replace: true });
+  const add = async (value) => {
+    try {
+      let id = value;
+      if (value === '+new') {
+        const name = prompt('Name of the new deck');
+        if (!name?.trim()) return reload();
+        id = addDeck(ctx.data, { name }).id;
+      }
+      addToDeck(ctx.data, id, ref);
+      await ctx.save();
+      reload();
+    } catch (e) {
+      error.show(e);
+    }
+  };
+  const remove = async (deck) => {
+    removeFromDeck(ctx.data, deck.id, ref);
+    await ctx.save();
+    reload();
+  };
+  const others = ctx.data.decks.filter((d) => !here.some((x) => x.deck.id === d.id)).sort((a, b) => a.name.localeCompare(b.name));
+  return section('Decks',
+    here.map(({ deck, member }) => h('div', { class: 'kv' },
+      h('span', {}, h('a', { href: `#/k/${kind}?deck=${encodeURIComponent(deck.id)}` }, deck.name),
+        member.lesson && h('span', { class: 'muted' }, ` · ${member.lesson}`),
+        member.notes && h('span', { class: 'block muted small pre' }, member.notes)),
+      button('Remove', () => remove(deck), 'small'))),
+    h('select', { 'aria-label': 'Add to deck', onchange: (ev) => add(ev.target.value) },
+      h('option', { value: '' }, '+ Add to deck…'),
+      others.map((d) => h('option', { value: d.id }, d.name)),
+      h('option', { value: '+new' }, 'New deck…')));
+}
+
 function overallChip(ctx, ref) {
   const r = overallRating(ctx.data, ref);
   return h('a', { href: rateHref(ref, 'overall'), class: `status-chip${r ? ` rating-${r.value}` : ''}` }, r ? ratingText(r) : 'Not assessed', ' ▾');
@@ -161,6 +200,7 @@ export function render(root, ctx, { ref }) {
       PARTS[kind](ctx.data, unit, ctx, ref),
       unit.notes && section('Notes', h('p', { class: 'pre' }, unit.notes)),
       relationsSection(ctx, ref),
+      decksSection(ctx, ref, error),
       kind !== 'note' && notesSection(ctx, ref),
       kind !== 'note' && ratingsSection(ctx, ref),
       h('p', { class: 'muted small' }, `Source: ${unit.source ?? '—'} · origin: ${unit.origin?.kind ?? '—'}${unit.origin?.detail ? ` (${unit.origin.detail})` : ''}`),

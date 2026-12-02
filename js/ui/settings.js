@@ -1,5 +1,7 @@
 import { exportJson, parseBackup, parseRestore, markExported, mergeImport } from '../model/io.js';
 import { ensureStarter } from '../model/starter.js';
+import { deckCounts, deckOnlyUnits, countByKind, deleteDeck, renameDeck } from '../model/decks.js';
+import { deleteUnit } from '../model/units.js';
 import { h, topBar, section, button, errorLine, fill, clear, chips } from './dom.js';
 import { backLink } from './nav.js';
 import { BUILD, BUILT } from '../version.js';
@@ -150,10 +152,28 @@ export function render(root, ctx) {
     redraw();
   };
 
+  const countText = (counts) => Object.entries(counts).filter(([, n]) => n > 0).map(([k, n]) => `${n} ${k}`).join(', ');
+  const renameDeckNow = async (deck) => {
+    const name = prompt('Rename deck', deck.name);
+    if (!name?.trim()) return;
+    renameDeck(d, deck.id, name);
+    await ctx.save();
+    redraw();
+  };
+  const deleteDeckNow = async (deck) => {
+    if (!confirm(`Delete deck “${deck.name}”? Its entries stay unless you choose otherwise next.`)) return;
+    const only = deckOnlyUnits(d, deck.id);
+    const withUnits = only.length > 0
+      && confirm(`Also delete ${only.length} entries (${countText(countByKind(only))}) that only this deck has and you never changed, rated, linked or noted? Cancel keeps them.`);
+    deleteDeck(d, deck.id, { withUnits, deleteUnit });
+    await ctx.save();
+    redraw();
+  };
+
   fill(root, 
     topBar('Settings', backLink(ctx, '‹ Back', ctx.nav?.lastList() ?? '#/k/word'), null),
     h('div', { class: 'detail' },
-      h('p', { class: 'muted' }, `${d.words.length} words · ${d.kanji.length} kanji · ${d.grammar.length} grammar · ${d.sentences.length} sentences · ${d.notes.length} notes · ${d.relations.length} relations · ${d.ratings.length} ratings`),
+      h('p', { class: 'muted' }, `${d.words.length} words · ${d.kanji.length} kanji · ${d.grammar.length} grammar · ${d.sentences.length} sentences · ${d.notes.length} notes · ${d.relations.length} relations · ${d.ratings.length} ratings · ${d.decks.length} decks`),
       error.el, info,
       section('Backup',
         h('p', { class: 'muted' }, `Data lives only on this device. Last export: ${d.meta?.lastExport?.slice(0, 10) ?? 'never'}.`),
@@ -168,6 +188,11 @@ export function render(root, ctx) {
         const n = (i.report?.conflicts.length ?? 0) + (i.report?.duplicates.length ?? 0) + (i.report?.checks.length ?? 0);
         return h('a', { href: `#/import/${encodeURIComponent(i.id)}`, class: 'kv' }, h('span', {}, i.file, n > 0 && h('span', { class: 'badge warn' }, `${n} open`)), h('span', { class: 'muted' }, i.at.slice(0, 10)));
       })),
+      section('Decks', d.decks.length === 0 && h('p', { class: 'muted' }, 'No decks yet. Add one from an entry, or import a deck.'),
+        [...d.decks].sort((a, b) => a.name.localeCompare(b.name)).map((deck) => h('div', { class: 'kv' },
+          h('span', {}, h('a', { href: `#/k/${Object.entries(deckCounts(deck)).find(([, n]) => n > 0)?.[0] ?? 'word'}?deck=${encodeURIComponent(deck.id)}` }, deck.name),
+            h('span', { class: 'block muted small' }, countText(deckCounts(deck)) || 'empty')),
+          h('span', { class: 'inline' }, button('Rename', () => renameDeckNow(deck), 'small'), button('Delete', () => deleteDeckNow(deck), 'small danger'))))),
       section('Tags', d.tags.length === 0 && h('p', { class: 'muted' }, 'No tags yet.'),
         [...d.tags].sort((a, b) => a.name.localeCompare(b.name)).map((t) => h('div', { class: 'kv' }, h('span', {}, t.name),
           h('span', { class: 'inline' }, button('Rename', () => renameTag(t), 'small'), button('Delete', () => deleteTag(t), 'small danger'))))),

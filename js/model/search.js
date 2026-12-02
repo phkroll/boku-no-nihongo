@@ -1,4 +1,4 @@
-import { COLLECTION, UNKNOWN, normalize, visibleMeanings } from './data.js';
+import { COLLECTION, UNKNOWN, makeRef, normalize, visibleMeanings } from './data.js';
 
 function texts(kind, u) {
   const out = [u.notes];
@@ -12,13 +12,18 @@ function texts(kind, u) {
 }
 
 // wordClasses: keep words of these classes; unclassified: keep words without a known class.
-export function search(data, kind, { query = '', tagId = '', openOnly = false, wordClasses, unclassified = false } = {}) {
+// deckId: keep the deck's units, in deck order.
+export function search(data, kind, { query = '', tagId = '', deckId = '', openOnly = false, wordClasses, unclassified = false } = {}) {
   const q = normalize(query);
+  const deck = deckId ? data.decks.find((d) => d.id === deckId) : null;
+  const order = deck ? new Map(deck.members.map((m, i) => [m.ref, i])) : null;
+  const pos = (u) => order.get(makeRef(kind, u.id));
   return data[COLLECTION[kind]]
+    .filter((u) => !order || pos(u) !== undefined)
     .filter((u) => !tagId || (u.tagIds ?? []).includes(tagId))
     .filter((u) => !wordClasses || wordClasses.includes(u.wordClass))
     .filter((u) => !unclassified || !u.wordClass || u.wordClass === UNKNOWN)
     .filter((u) => !openOnly || u.open === true)
     .filter((u) => !q || texts(kind, u).some((t) => t && normalize(t).includes(q)))
-    .sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
+    .sort(order ? (a, b) => pos(a) - pos(b) : (a, b) => String(b.updated).localeCompare(String(a.updated)));
 }
