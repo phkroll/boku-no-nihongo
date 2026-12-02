@@ -111,7 +111,7 @@ export function render(root, ctx) {
   const addAnki = async (file) => {
     error.clear();
     try {
-      const { data, skipped } = convertApkg(await readApkg(new Uint8Array(await file.arrayBuffer())), { file: file.name });
+      const { data, skipped } = convertApkg(await readApkg(new Uint8Array(await file.arrayBuffer())), { file: file.name, existing: d });
       const s = mergeImport(d, data, { file: file.name });
       await ctx.save();
       showResult(s, skipped.length ? `Not imported (no recipe yet): ${skipped.join(' · ')}` : '');

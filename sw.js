@@ -1,7 +1,7 @@
 // Offline-first: the app always runs from one complete, consistent copy of its files.
 // A new version is downloaded in full in the background (bypassing the browser cache);
 // only if every file arrives does it replace the old copy — any error keeps the old one.
-const BUILD = '203c21657916';
+const BUILD = '834024620631';
 const CACHE = `bnn-${BUILD}`;
 const FILES = [
   './',

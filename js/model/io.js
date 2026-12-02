@@ -62,6 +62,11 @@ function wordFit(local, incoming) {
   return 'no';
 }
 
+// Both sides state a class (or verb group) and they differ: 要る (u) is not the kana-only いる (ru).
+const stated = (v) => v && v !== UNKNOWN && v !== 'n/a';
+const classClash = (a, b) => (stated(a.wordClass) && stated(b.wordClass) && a.wordClass !== b.wordClass)
+  || (stated(a.verbGroup) && stated(b.verbGroup) && a.verbGroup !== b.verbGroup);
+
 const SAME_CONTENT = {
   kanji: (a, b) => a.char === b.char,
   word: (a, b) => wordFit(a, b) !== 'no',
@@ -76,8 +81,9 @@ function findMatch(kind, local, u) {
   if (byId && (SAME_CONTENT[kind](byId, u) || isGenerated(u.id))) return { match: byId };
   if (kind === 'word') {
     const fits = local.filter((x) => wordFit(x, u) !== 'no');
-    if (fits.length === 1) return { match: fits[0] };
-    return fits.length > 1 ? { candidates: fits } : {};
+    // Joining by reading alone needs agreeing classes; a shared writing merges and reports the clash.
+    if (fits.length === 1 && (wordFit(fits[0], u) === 'strong' || !classClash(fits[0], u))) return { match: fits[0] };
+    return fits.length ? { candidates: fits } : {};
   }
   const found = local.find((x) => x !== byId && SAME_CONTENT[kind](x, u));
   return found ? { match: found } : {};

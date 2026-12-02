@@ -1,6 +1,6 @@
 // Turns a read Anki deck (see apkg.js) into app data for a merge import, using a recipe per kind of deck.
 // Everything lands in one deck; what only the deck says (lesson, sub-point) stays on the membership.
-import { FORM_KEYS, emptyData, makeRef } from './data.js';
+import { FORM_KEYS, emptyData, makeRef, normalize } from './data.js';
 import { EXTRA_GRAMMAR } from './grammar-content.js';
 
 const ENTITIES = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
@@ -93,7 +93,108 @@ const TAE_KIM_GRAMMAR = {
   },
 };
 
-export const RECIPES = [TAE_KIM_GRAMMAR];
+// ---- Recipe: vocabulary list -------------------------------------------------------------
+// Back: "【が・く・せい】 (u-verb) – student" — reading and class optional; audio and pitch skipped.
+
+const WORD_CLASS = {
+  'u-verb': { wordClass: 'verb', verbGroup: 'u' },
+  'ru-verb': { wordClass: 'verb', verbGroup: 'ru' },
+  exception: { wordClass: 'verb', verbGroup: 'irregular' },
+  'i-adj': { wordClass: 'i-adjective' },
+  'na-adj': { wordClass: 'na-adjective' },
+};
+const HAS_KANJI = /[\u3400-\u9fff々]/;
+
+export function parseVocabBack(back) {
+  let rest = plainText(back).split('\n')[0].trim();
+  const out = {};
+  const r = rest.match(/^【([^】]*)】\s*/);
+  if (r) {
+    out.reading = r[1].replace(/[・.\s]/g, '');
+    rest = rest.slice(r[0].length);
+  }
+  const c = rest.match(/^\(([^)]*)\)\s*/);
+  if (c && WORD_CLASS[c[1].trim()]) {
+    Object.assign(out, WORD_CLASS[c[1].trim()]);
+    rest = rest.slice(c[0].length);
+  }
+  out.gloss = rest.replace(/^[–-]\s*/, '').trim();
+  return out;
+}
+
+// Lesson from the Anki subdeck: "Deck::1- Basic::04 - Verbs" → "Verbs".
+const lessonOfDeck = (apkg, deckId) => apkg.decks.find((d) => d.id === deckId)?.name.split('::').at(-1).replace(/^\d+\s*-\s*/, '').trim();
+
+const VOCABULARY = {
+  name: 'Vocabulary',
+  fits: (model) => ['Expression', 'Back'].every((f) => model.fields.includes(f)) && !model.fields.includes('Kana'),
+  convert(notes, { deckName, out, origin, apkg }) {
+    const deck = out.decks[0];
+    for (const n of notes) {
+      const [expression, ...variants] = plainText(n.fields.Expression).split(/[／/]/).map((x) => x.trim()).filter(Boolean);
+      if (!expression) continue;
+      const { reading, gloss, ...cls } = parseVocabBack(n.fields.Back);
+      const w = { id: `anki-${n.id}`, origin, source: deckName, ...cls };
+      if (HAS_KANJI.test(expression)) {
+        w.writings = [{ text: expression }];
+        if (reading) w.reading = reading;
+      } else {
+        w.reading = expression;
+      }
+      if (gloss) w.meanings = [{ id: `anki-${n.id}-m`, gloss, ...(/[;,]/.test(gloss) ? { unsplit: true } : {}) }];
+      out.words.push(w);
+      const lesson = lessonOfDeck(apkg, n.deckId);
+      deck.members.push({ ref: makeRef('word', w.id), ...(lesson ? { lesson } : {}),
+        ...(variants.length ? { notes: `also: ${variants.join(', ')}` } : {}), ankiNote: n.id });
+    }
+  },
+};
+
+// ---- Recipe: Jlab sentence course -------------------------------------------------------------
+// Sentence, kana, dictionary forms (Jlab-Lemma), remarks: translation first, explanations after.
+
+// Words already in the notebook, by writing and by reading; only an unambiguous match counts.
+function wordIndex(existing) {
+  const by = new Map();
+  const add = (key, id) => {
+    if (!key) return;
+    const k = normalize(key);
+    by.set(k, by.has(k) && by.get(k) !== id ? null : id);
+  };
+  for (const w of existing?.words ?? []) {
+    if (Array.isArray(w.writings)) for (const x of w.writings) add(x.text, w.id);
+    else add(w.reading, w.id);
+  }
+  return (text) => by.get(normalize(text)) ?? undefined;
+}
+
+const ROMAJI_GLOSS = /^[a-z~'() .-]+:\s/i;
+
+const JLAB = {
+  name: 'Jlab sentences',
+  fits: (model) => ['Jlab-Kanji', 'Jlab-Hiragana', 'Jlab-Lemma', 'RemarksBack'].every((f) => model.fields.includes(f)),
+  convert(notes, { deckName, out, origin, existing }) {
+    const deck = out.decks[0];
+    const findWord = wordIndex(existing);
+    for (const n of notes) {
+      const text = plainText(n.fields['Jlab-Kanji']).replace(/\s+/g, '');
+      if (!text) continue;
+      const [first, ...more] = String(n.fields.RemarksBack ?? '').split(/<br\s*\/?>\s*<br\s*\/?>/i).map(plainText).filter(Boolean);
+      const isTranslation = first && !ROMAJI_GLOSS.test(first);
+      const s = { id: `anki-${n.id}`, text, origin, source: plainText(n.fields.Source) || deckName };
+      const reading = plainText(n.fields['Jlab-Hiragana']).replace(/\s+/g, '');
+      if (reading) s.reading = reading;
+      if (isTranslation) s.translation = first.replace(/\n/g, ' ');
+      const lemmas = [...new Set(plainText(n.fields['Jlab-Lemma']).split(/\s+/).filter(Boolean))];
+      if (lemmas.length) s.uses = lemmas.map((l) => (findWord(l) ? { wordId: findWord(l) } : { text: l }));
+      out.sentences.push(s);
+      const notesText = (isTranslation ? more : [first, ...more]).filter(Boolean).join('\n\n');
+      deck.members.push({ ref: makeRef('sentence', s.id), ...(notesText ? { notes: notesText } : {}), ankiNote: n.id });
+    }
+  },
+};
+
+export const RECIPES = [TAE_KIM_GRAMMAR, VOCABULARY, JLAB];
 
 // The deck's name: its most used top-level deck (Anki "Parent::Child" → "Parent").
 function mainDeckName(apkg, notes) {
@@ -107,7 +208,8 @@ function mainDeckName(apkg, notes) {
 }
 
 // → { data (app JSON for mergeImport), recipe, skipped: [note type names without a recipe] }
-export function convertApkg(apkg, { file = '' } = {}) {
+// existing: the notebook, so sentences can link words that are already there.
+export function convertApkg(apkg, { file = '', existing } = {}) {
   const out = emptyData();
   const used = [];
   const skipped = [];
@@ -122,7 +224,7 @@ export function convertApkg(apkg, { file = '' } = {}) {
       skipped.push(`${model.name} (${notes.length} notes; fields: ${model.fields.join(', ')})`);
       continue;
     }
-    recipe.convert(notes, { deckName, out, origin });
+    recipe.convert(notes, { deckName, out, origin, apkg, existing });
     used.push(recipe.name);
   }
   if (!used.length) throw new Error(`No import recipe fits this deck yet. Note types: ${skipped.join(' · ')}`);

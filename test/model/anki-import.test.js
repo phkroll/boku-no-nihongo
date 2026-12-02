@@ -80,3 +80,52 @@ test('whole path: .apkg file → read → convert → merged into the notebook',
   assert.ok(s.grammarIds.includes(d.grammar.find((g) => g.formKey === 'volitional').id));
   assert.equal(d.imports.at(-1).file, 'x.apkg');
 });
+
+test('a kana-only word does not swallow a different verb with that reading (要る is not いる)', () => {
+  const d = emptyData();
+  addUnit(d, 'word', { reading: 'いる', wordClass: 'verb', verbGroup: 'ru' });
+  const inc = emptyData();
+  inc.words.push({ id: 'x', writings: [{ text: '要る' }], reading: 'いる', wordClass: 'verb', verbGroup: 'u', origin: { kind: 'reference' } });
+  const r = mergeImport(d, inc, { file: 'v.apkg' });
+  assert.equal(d.words.length, 2);
+  assert.equal(r.duplicates.length, 1);
+});
+
+test('vocabulary back field: reading, class, gloss in all spellings', async () => {
+  const { parseVocabBack } = await import('../../js/model/anki-import.js');
+  assert.deepEqual(parseVocabBack('【か・わる】(u-verb) – to change<div>[sound:x.mp3]</div>'), { reading: 'かわる', wordClass: 'verb', verbGroup: 'u', gloss: 'to change' });
+  assert.deepEqual(parseVocabBack('(na-adj) – pretty; clean'), { wordClass: 'na-adjective', gloss: 'pretty; clean' });
+  assert.deepEqual(parseVocabBack('(things are) this way'), { gloss: '(things are) this way' });
+  assert.deepEqual(parseVocabBack('【おとす】- to drop'), { reading: 'おとす', gloss: 'to drop' });
+});
+
+test('vocabulary deck: words with lesson from the subdeck; kana-only words by reading', () => {
+  const model = { id: 3, name: 'Basic', fields: ['Expression', 'Back', 'Pronunciation'] };
+  const apkg = { models: [model], decks: [{ id: 4, name: 'Vocab::1- Basic::04 - Verbs' }], notes: [
+    { id: 1, modelId: 3, tags: [], deckId: 4, fields: { Expression: '書く', Back: '【か・く】 (u-verb) – to write', Pronunciation: '' } },
+    { id: 2, modelId: 3, tags: [], deckId: 4, fields: { Expression: 'あまり／あんまり', Back: 'not very', Pronunciation: '' } },
+  ] };
+  const { data } = convertApkg(apkg, { file: 'v.apkg' });
+  assert.deepEqual(data.words.map((w) => [w.writings?.[0]?.text, w.reading, w.verbGroup, w.meanings[0].gloss]), [['書く', 'かく', 'u', 'to write'], [undefined, 'あまり', undefined, 'not very']]);
+  assert.deepEqual(data.decks[0].members.map((m) => [m.lesson, m.notes]), [['Verbs', undefined], ['Verbs', 'also: あんまり']]);
+});
+
+test('sentence course: translation, reading, anime as source, words linked only when unambiguous', () => {
+  const d = emptyData();
+  const suki = addUnit(d, 'word', { writings: [{ text: '好き' }], reading: 'すき' });
+  const fields = ['Source', 'RemarksBack', 'Jlab-Kanji', 'Jlab-Hiragana', 'Jlab-Lemma'];
+  const model = { id: 8, name: 'JlabNote', fields };
+  const note = (id, f) => ({ id, modelId: 8, tags: [], deckId: 1, fields: f });
+  const apkg = { models: [model], decks: [{ id: 1, name: 'Course::Part 1' }], notes: [
+    note(1, { Source: 'Some Show', RemarksBack: '[I] like it.<br><br>suki: likable', 'Jlab-Kanji': '好きだ', 'Jlab-Hiragana': 'すき だ', 'Jlab-Lemma': '好き だ' }),
+    note(2, { Source: 'Other', RemarksBack: 'konnichiha: hello', 'Jlab-Kanji': 'こんにちは', 'Jlab-Hiragana': 'こんにちは', 'Jlab-Lemma': 'こんにちは' }),
+  ] };
+  const { data } = convertApkg(apkg, { file: 'c.apkg', existing: d });
+  const [a, b] = data.sentences;
+  assert.deepEqual([a.text, a.reading, a.translation, a.source], ['好きだ', 'すきだ', '[I] like it.', 'Some Show']);
+  assert.deepEqual(a.uses, [{ wordId: suki.id }, { text: 'だ' }]);
+  assert.equal(b.translation, undefined, 'a word gloss is no translation');
+  assert.deepEqual(data.decks[0].members.map((m) => m.notes), ['suki: likable', 'konnichiha: hello']);
+  mergeImport(d, data, { file: 'c.apkg' });
+  assert.equal(d.sentences.find((s) => s.text === '好きだ').uses[0].wordId, suki.id);
+});
