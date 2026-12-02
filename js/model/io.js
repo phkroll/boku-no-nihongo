@@ -65,7 +65,7 @@ function wordFit(local, incoming) {
 const SAME_CONTENT = {
   kanji: (a, b) => a.char === b.char,
   word: (a, b) => wordFit(a, b) !== 'no',
-  grammar: (a, b) => (a.formKey && a.formKey === b.formKey) || normalize(a.title) === normalize(b.title),
+  grammar: (a, b) => (a.formKey && a.formKey === b.formKey) || (a.starterKey && a.starterKey === b.starterKey) || normalize(a.title) === normalize(b.title),
   sentence: (a, b) => normalize(a.text) === normalize(b.text),
   note: (a, b) => normalize(a.text) === normalize(b.text),
 };

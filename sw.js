@@ -1,7 +1,7 @@
 // Offline-first: the app always runs from one complete, consistent copy of its files.
 // A new version is downloaded in full in the background (bypassing the browser cache);
 // only if every file arrives does it replace the old copy — any error keeps the old one.
-const BUILD = 'cb86f8ca569b';
+const BUILD = 'adfbecd045ef';
 const CACHE = `bnn-${BUILD}`;
 const FILES = [
   './',
@@ -9,6 +9,8 @@ const FILES = [
   'app.css',
   'manifest.webmanifest',
   'js/app.js',
+  'js/model/anki-import.js',
+  'js/model/apkg.js',
   'js/model/calculated.js',
   'js/model/data.js',
   'js/model/decks.js',

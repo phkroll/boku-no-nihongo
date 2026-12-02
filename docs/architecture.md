@@ -5,7 +5,7 @@ Offline Home Screen web app; plain ES modules, no dependencies, no build. Data l
 ## Code
 | Path | Role |
 |---|---|
-| `js/model/` | data model, no DOM, runs in Node tests: units, relations, ratings, calculated relations, search, migration, import/export, split for publishing |
+| `js/model/` | data model, no DOM, runs in Node tests: units, relations, ratings, decks, calculated relations, search, migration, import/export, Anki import, split for publishing |
 | `js/ui/` | screens; `kinds.js` describes each unit kind, screens are generic; `dom.js` builds nodes as text only |
 | `js/store.js` | whole data object in one IndexedDB record |
 | `sw.js`, `js/version.js` | offline cache + build stamp, written by `npm run stamp` |
@@ -39,6 +39,13 @@ Offline Home Screen web app; plain ES modules, no dependencies, no build. Data l
 - Rejected relations stay (hidden) so a re-import doesn't bring them back
 - **Calculated, never stored:** kanji in word · same writing · same reading · shared gloss · word/grammar in sentence · kanji reading used
 
+## Decks
+`{ id, name, source?, origin, members: [{ ref, lesson?, notes?, … }] }`
+- Units are global and exist once; a deck only links to them, in order
+- A membership holds what only this deck says about the unit (lesson, the deck's note, original note id)
+- Lists filter by deck and then show deck order
+- Deleting a deck: optionally also its units that no other deck holds and the learner never edited, rated, related or noted
+
 ## Ratings
 `{ target, value: unknown|partly|known|cleared, confidence: sure|probably, source: learner|estimate|practice, note?, at }`
 - Append-only; current = latest per target; none = not assessed
@@ -53,6 +60,13 @@ Offline Home Screen web app; plain ES modules, no dependencies, no build. Data l
 - Match by `id`, else natural key (kanji `char`; word writing + reading; grammar `title`; sentence `text`), else added
 - Scalars: incoming fills missing only; lists combined without duplicates; ratings appended; relations combined by type + members
 - Never deletes; contradictions and possible duplicates are reported, not resolved
+- Decks match by id, else name + source; members are linked to the matched units
+
+## Anki import (`.apkg`)
+- `apkg.js`: zip directory + `DecompressionStream`, read-only SQLite b-tree walk (overflow pages, record decoding); reads note types, decks, notes, cards; media skipped
+- `anki-import.js`: a **recipe** per note type (fields it needs → units); output is app JSON with one deck, merged like any import
+- No recipe fits → error naming the note types and their fields
+- Newest format (`collection.anki21b`, zstd) not readable yet
 
 ## Data flows
 - **Phone → repo:** export backup → `npm run publish-data -- <file>` → `data/` → push → phone: Load published data

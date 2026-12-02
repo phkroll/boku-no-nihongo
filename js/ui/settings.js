@@ -1,4 +1,6 @@
 import { exportJson, parseBackup, parseRestore, markExported, mergeImport } from '../model/io.js';
+import { readApkg } from '../model/apkg.js';
+import { convertApkg } from '../model/anki-import.js';
 import { ensureStarter } from '../model/starter.js';
 import { deckCounts, deckOnlyUnits, countByKind, deleteDeck, renameDeck } from '../model/decks.js';
 import { deleteUnit } from '../model/units.js';
@@ -54,8 +56,8 @@ async function loadPublished(d, files) {
   return total;
 }
 
-const fileButton = (label, onfile) => h('label', { class: 'button-like' }, label,
-  h('input', { type: 'file', accept: 'application/json,.json', class: 'hidden', onchange: async (ev) => {
+const fileButton = (label, onfile, accept = 'application/json,.json') => h('label', { class: 'button-like' }, label,
+  h('input', { type: 'file', accept, class: 'hidden', onchange: async (ev) => {
     const [file] = ev.target.files;
     ev.target.value = '';
     if (file) await onfile(file);
@@ -91,6 +93,20 @@ export function render(root, ctx) {
       const s = mergeImport(d, incoming, { file: file.name });
       await ctx.save();
       showResult(s);
+    } catch (e) {
+      error.show(e);
+    }
+  };
+
+  // Anki deck: read the package, convert with the fitting recipe, merge like any other import.
+  const addAnki = async (file) => {
+    error.clear();
+    try {
+      const { data, skipped } = convertApkg(await readApkg(new Uint8Array(await file.arrayBuffer())), { file: file.name });
+      const s = mergeImport(d, data, { file: file.name });
+      await ctx.save();
+      showResult(s);
+      if (skipped.length) fill(info, h('span', { class: 'block muted small' }, `Not imported (no recipe yet): ${skipped.join(' · ')}`));
     } catch (e) {
       error.show(e);
     }
@@ -182,6 +198,7 @@ export function render(root, ctx) {
           button('Load published data…', toggleLoadPanel, 'wide'),
           loadPanel,
           fileButton('Add data from file… (merge)', addData),
+          fileButton('Import Anki deck… (.apkg)', addAnki, '.apkg,application/octet-stream,application/zip'),
           fileButton('Restore backup… (replace all)', restore))),
       h('p', { class: 'muted small' }, `Version ${BUILT} · ${BUILD.slice(0, 7)}`),
       section('Imports', d.imports.length === 0 ? h('p', { class: 'muted' }, 'None yet.') : [...d.imports].reverse().map((i) => {

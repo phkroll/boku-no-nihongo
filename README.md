@@ -13,7 +13,8 @@ A tool for collecting and investigating learning data while the real learning ap
 - **Relations:** groups or pairs, optional direction, status suspected / confirmed / rejected; "I mix these up" can have an unknown partner
 - **What I know:** rate only the parts you're sure about; empty parts mean "unclear which"
 - **Notes tab:** open questions and discoveries; suggested relations to check (from imports)
-- **Settings:** export backup, add data (merge), restore (replace), tags
+- **Decks:** an entry can sit in several decks; each deck keeps its own order, lesson and notes; filter lists by deck
+- **Settings:** export backup, add data (merge), import an Anki deck (`.apkg`), restore (replace), decks, tags
 
 How the app and its data are built: `docs/architecture.md`.
 
