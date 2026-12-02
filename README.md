@@ -52,6 +52,7 @@ Needs Node 24, no dependencies.
 npm test          # data logic and structure checks
 npm run serve     # http://localhost:8765 (or the next free port it prints)
 npm run convert-seed  # out/japanese-learning-linked-seed.json → out/seed-import.json
+npm run schema    # docs/schema.md (data diagram) from js/model/schema.js
 ```
 
 After adding a file under `js/` or `icons/`, add it to `FILES` in `sw.js` (a test checks this).

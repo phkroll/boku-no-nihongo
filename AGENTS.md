@@ -4,6 +4,7 @@ Personal offline web app (iPhone Home Screen) for collecting and investigating J
 
 ## Working here
 - `npm test`, `npm run serve`, `npm run convert-seed`, `npm run enrich`, `npm run publish-data -- <app json>`
+- After changing the data model: update `js/model/schema.js`, then `npm run schema` (writes `docs/schema.md`; a test fails when it is stale)
 - After changing app files: `npm run stamp` (build stamp + offline file list in `sw.js`; without it phones keep the old version — tests and the pre-push check fail)
 - Node 24 (`.nvmrc`); never `innerHTML`
 - Collected data survives model and code changes (migration, never drop)

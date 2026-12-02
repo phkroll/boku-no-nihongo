@@ -8,6 +8,7 @@ Offline Home Screen web app; plain ES modules, no dependencies, no build. Data l
 | `js/model/` | data model, no DOM, runs in Node tests: units, relations, ratings, decks, calculated relations, search, migration, import/export, Anki import, split for publishing |
 | `js/ui/` | screens; `kinds.js` describes each unit kind, screens are generic; `dom.js` builds nodes as text only |
 | `js/store.js` | whole data object in one IndexedDB record |
+| `js/model/schema.js` | every table, column, key and allowed value; `checkData()`; source of `docs/schema.md` (`npm run schema`) |
 | `sw.js`, `js/version.js` | offline cache + build stamp, written by `npm run stamp` |
 | `scripts/` | Node tools: seed conversion, enrichment, publishing, local server, icons |
 | `data/` | published data: `content.json` (learning content, CC BY-SA 4.0), `knowledge.json` (ratings, mix-ups, notes) |
@@ -20,10 +21,12 @@ Offline Home Screen web app; plain ES modules, no dependencies, no build. Data l
 - **Durability:** `version` in data; migration on load and import; unknown fields kept, never dropped
 
 ## Units
+Full column list and diagram: `docs/schema.md` (generated).
+
 | Unit | Fields | Required for quick capture |
 |---|---|---|
 | **Kanji** | `char` (unique), `readings[] { id, kana, type: on\|kun\|name\|unknown }` (kun okurigana `あ.く`), `meanings[]` | `char` |
-| **Word** | `reading`, `writings[] { text, common }`, `usuallyWritten`, `meanings[]`, `wordClass`, `verbGroup`, `suru`, `wholeWordReading`, `kanjiUses[] { char, readingId?, reading, base? }`, `irregularForms[]` | writing **or** reading |
+| **Word** | `reading`, `writings[] { text, common }`, `usuallyWritten`, `meanings[]`, `wordClass`, `verbGroup`, `suru`, `wholeWordReading`, `kanjiUses[] { char, readingId?, reading, base? }`, `forms[] { form[], writing, reading }` | writing **or** reading |
 | **Grammar point** | `title`, `pattern`, `meaning`, `explanation`, `appliesTo`, `formKey?` | `title` |
 | **Sentence** | `text`, `reading`, `translation`, `uses[] { wordId \| text, form[] }`, `grammarIds[]` | `text` |
 | **Note** | `text`, `refs[]`, `open` | `text` |
