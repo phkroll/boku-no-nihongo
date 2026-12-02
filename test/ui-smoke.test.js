@@ -230,7 +230,13 @@ test('settings: load published data — content first, knowledge only if present
   assert.deepEqual(requested, ['data/content.json', 'data/knowledge.json']);
   assert.equal(d.kanji.length, source.kanji.length);
   assert.equal(d.ratings.length, 0);
-  assert.match(text(root), /Added/);
+  const after = page(); // Settings redraws after an import: result once, Imports list current
+  screens.settings.render(after, makeCtx(d), {});
+  assert.match(text(after), /Added/);
+  assert.match(text(after), /data\/content\.json/);
+  const again = page();
+  screens.settings.render(again, makeCtx(d), {});
+  assert.doesNotMatch(text(again), /Added/, 'result shown only once');
   delete globalThis.fetch;
 });
 

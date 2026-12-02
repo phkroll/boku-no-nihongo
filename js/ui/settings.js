@@ -63,18 +63,27 @@ const fileButton = (label, onfile, accept = 'application/json,.json') => h('labe
     if (file) await onfile(file);
   } }));
 
+// The result of the last import, shown once after Settings redraws (so Imports and Decks are current).
+let lastResult = null;
+
 export function render(root, ctx) {
   const error = errorLine();
   const info = h('p', { class: 'ok', role: 'status' });
-  const showResult = (s) => {
-    const open = s.conflicts.length + s.duplicates.length + s.checks.length;
-    clear(info);
-    fill(info, `Added ${s.added}, completed ${s.updated}, already there ${s.skipped}.`,
-      open ? h('a', { href: `#/import/${encodeURIComponent(d.imports.at(-1).id)}`, class: 'block' },
-        `${s.conflicts.length} contradictions · ${s.duplicates.length} possible duplicates · ${s.checks.length} to check — show report`) : '');
-  };
   const d = ctx.data;
   const redraw = () => ctx.go('#/settings', { replace: true });
+  const showResult = (s, extra = '') => {
+    lastResult = { s, extra, importId: d.imports.at(-1)?.id };
+    redraw();
+  };
+  if (lastResult) {
+    const { s, extra, importId } = lastResult;
+    lastResult = null;
+    const open = s.conflicts.length + s.duplicates.length + s.checks.length;
+    fill(info, `Added ${s.added}, completed ${s.updated}, already there ${s.skipped}.`,
+      open ? h('a', { href: `#/import/${encodeURIComponent(importId)}`, class: 'block' },
+        `${s.conflicts.length} contradictions · ${s.duplicates.length} possible duplicates · ${s.checks.length} to check — show report`) : '',
+      extra && h('span', { class: 'block muted small' }, extra));
+  }
 
   const exportNow = async () => {
     try {
@@ -105,8 +114,7 @@ export function render(root, ctx) {
       const { data, skipped } = convertApkg(await readApkg(new Uint8Array(await file.arrayBuffer())), { file: file.name });
       const s = mergeImport(d, data, { file: file.name });
       await ctx.save();
-      showResult(s);
-      if (skipped.length) fill(info, h('span', { class: 'block muted small' }, `Not imported (no recipe yet): ${skipped.join(' · ')}`));
+      showResult(s, skipped.length ? `Not imported (no recipe yet): ${skipped.join(' · ')}` : '');
     } catch (e) {
       error.show(e);
     }
