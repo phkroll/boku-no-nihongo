@@ -78,10 +78,11 @@ export function render(root, ctx) {
   if (lastResult) {
     const { s, extra, importId } = lastResult;
     lastResult = null;
-    const open = s.conflicts.length + s.duplicates.length + s.checks.length;
+    const problems = (s.schema ?? []).filter((p) => p.level === 'error').length;
+    const open = s.conflicts.length + s.duplicates.length + s.checks.length + problems;
     fill(info, `Added ${s.added}, completed ${s.updated}, already there ${s.skipped}.`,
       open ? h('a', { href: `#/import/${encodeURIComponent(importId)}`, class: 'block' },
-        `${s.conflicts.length} contradictions · ${s.duplicates.length} possible duplicates · ${s.checks.length} to check — show report`) : '',
+        `${s.conflicts.length} contradictions · ${s.duplicates.length} possible duplicates · ${s.checks.length} to check · ${problems} data problems — show report`) : '',
       extra && h('span', { class: 'block muted small' }, extra));
   }
 
@@ -210,7 +211,8 @@ export function render(root, ctx) {
           fileButton('Restore backup… (replace all)', restore))),
       h('p', { class: 'muted small' }, `Version ${BUILT} · ${BUILD.slice(0, 7)}`),
       section('Imports', d.imports.length === 0 ? h('p', { class: 'muted' }, 'None yet.') : [...d.imports].reverse().map((i) => {
-        const n = (i.report?.conflicts.length ?? 0) + (i.report?.duplicates.length ?? 0) + (i.report?.checks.length ?? 0);
+        const n = (i.report?.conflicts.length ?? 0) + (i.report?.duplicates.length ?? 0) + (i.report?.checks.length ?? 0)
+          + (i.report?.schema ?? []).filter((p) => p.level === 'error').length;
         return h('a', { href: `#/import/${encodeURIComponent(i.id)}`, class: 'kv' }, h('span', {}, i.file, n > 0 && h('span', { class: 'badge warn' }, `${n} open`)), h('span', { class: 'muted' }, i.at.slice(0, 10)));
       })),
       section('Decks', d.decks.length === 0 && h('p', { class: 'muted' }, 'No decks yet. Add one from an entry, or import a deck.'),

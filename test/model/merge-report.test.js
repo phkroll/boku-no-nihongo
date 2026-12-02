@@ -149,3 +149,23 @@ test('a second import counts everything as already there, not only entries', asy
   assert.equal(first.added, 5);
   assert.deepEqual([second.added, second.updated, second.skipped], [0, 0, 5]);
 });
+
+test('schema check: the report lists the problems the import brought, with the entry they belong to', () => {
+  const d = emptyData();
+  const old = addUnit(d, 'word', { reading: 'ねる' });
+  old.wordClass = 'adjective'; // already there: not reported again
+  const report = merge(d, set((x) => {
+    addUnit(x, 'word', { reading: 'あく', wordClass: 'verb', verbGroup: 'five' }, { id: 'w2' });
+    addUnit(x, 'kanji', { char: '開', extra: 1 }, { id: 'k1' });
+  }));
+  const errors = report.schema.filter((p) => p.level === 'error');
+  assert.deepEqual(errors.map((p) => [p.ref, p.message]), [['word:w2', 'verb_group: “five” is not one of the allowed values']]);
+  assert.ok(report.schema.some((p) => p.level === 'info' && p.ref === 'kanji:k1' && p.message.startsWith('extra')));
+  assert.deepEqual(d.imports.at(-1).report.schema, report.schema);
+});
+
+test('schema check: a clean import reports no problems', () => {
+  const d = emptyData();
+  const report = merge(d, set((x) => addMeaning(addUnit(x, 'word', { writings: [{ text: '寝る' }], reading: 'ねる' }), { gloss: 'sleep' })));
+  assert.deepEqual(report.schema, []);
+});

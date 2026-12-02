@@ -262,6 +262,31 @@ test('import report lists contradictions, possible duplicates and things to chec
   assert.deepEqual(strayTexts(root), []);
 });
 
+test('import report shows data problems with their entry, unknown fields collapsed', async () => {
+  const { mergeImport } = await import('../js/model/io.js');
+  const { d } = sampleData();
+  const inc = emptyData();
+  addUnit(inc, 'word', { reading: 'あく', wordClass: 'verb', verbGroup: 'five' });
+  addUnit(inc, 'kanji', { char: '開', extra: 1 });
+  mergeImport(d, inc, { file: 'bad.json' });
+  const root = page();
+  screens.report.render(root, makeCtx(d), { id: d.imports.at(-1).id });
+  const t = text(root);
+  assert.match(t, /Data problems \(1\)/);
+  assert.match(t, /あく/);
+  assert.match(t, /“five” is not one of the allowed values/);
+  assert.match(t, /Fields the app doesn't know \(1\) — kept/);
+  assert.deepEqual(strayTexts(root), []);
+});
+
+test('import report of an older import says it was not checked', async () => {
+  const { d } = sampleData();
+  d.imports.push({ id: 'old', file: 'old.json', at: '2026-11-01T00:00:00.000Z', report: { conflicts: [], duplicates: [], checks: [] } });
+  const root = page();
+  screens.report.render(root, makeCtx(d), { id: 'old' });
+  assert.match(text(root), /not checked/);
+});
+
 test('a tag created in an edit exists only once the edit is saved', async () => {
   const { d } = sampleData();
   const before = d.tags.length;

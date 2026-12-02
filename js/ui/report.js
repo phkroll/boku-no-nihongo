@@ -17,11 +17,22 @@ function valueText(data, v) {
   }).join(', ') || '—';
 }
 
+// One schema check result: the entry it belongs to (if it still exists), where in it, what is wrong.
+function schemaItem(ctx, p) {
+  return h('div', { class: 'report-item' },
+    p.ref && getUnit(ctx.data, p.ref) ? refLink(ctx.data, p.ref, { withKind: true }) : h('span', {}, p.table),
+    h('span', { class: 'muted' }, ` ${p.table.replace(/_/g, ' ')}`),
+    h('div', { class: 'muted small' }, p.message));
+}
+
 export function render(root, ctx, { id }) {
   const rec = ctx.data.imports.find((i) => i.id === id);
   if (!rec) return ctx.go('#/settings', { replace: true });
   const r = rec.report ?? { conflicts: [], duplicates: [], checks: [] };
-  const nothing = !r.conflicts.length && !r.duplicates.length && !r.checks.length;
+  const schema = r.schema ?? [];
+  const problems = schema.filter((p) => p.level === 'error');
+  const unknownFields = schema.filter((p) => p.level === 'info');
+  const nothing = !r.conflicts.length && !r.duplicates.length && !r.checks.length && !problems.length;
 
   fill(root,
     topBar('Import report', backLink(ctx, '‹ Back', '#/settings'), null),
@@ -41,5 +52,11 @@ export function render(root, ctx, { id }) {
         r.checks.map((c) => h('div', { class: 'report-item' },
           h('span', { class: 'rel-members' }, c.refs.map((x) => refLink(ctx.data, x, { withKind: true }))),
           h('div', { class: 'muted small' }, c.reason)))),
+      problems.length > 0 && section(`Data problems (${problems.length}) — imported as they are`,
+        problems.map((p) => schemaItem(ctx, p))),
+      unknownFields.length > 0 && h('details', { class: 'section' },
+        h('summary', { class: 'muted' }, `Fields the app doesn't know (${unknownFields.length}) — kept`),
+        unknownFields.map((p) => schemaItem(ctx, p))),
+      !rec.report?.schema && h('p', { class: 'muted small' }, 'Imported before the data check existed: not checked.'),
     ));
 }

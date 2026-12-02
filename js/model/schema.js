@@ -3,7 +3,7 @@
 // Storage is unchanged: one JSON object; a "table" here is a collection or a list inside a record.
 import {
   COLLECTION, CONFIDENCE, FACETS, FORM_KEYS, KINDS, RATING_VALUES, READING_TYPES, RELATION_STATUS,
-  RELATION_TYPES, UNKNOWN, VERB_GROUPS, WORD_CLASSES, WRITTEN_AS,
+  NA, RELATION_TYPES, UNKNOWN, VERB_GROUPS, WORD_CLASSES, WRITTEN_AS,
 } from './data.js';
 
 export const ORIGIN_KINDS = ['learner', 'reference', 'suggested'];
@@ -276,7 +276,11 @@ function indexIds(data) {
   return ids;
 }
 
+// Field states: "unknown" = looked at, not known; "n/a" = not applicable. Allowed in any field but a key.
+const isState = (col, v) => !col.pk && (v === UNKNOWN || v === NA);
+
 function checkValue(col, v, ids, problem) {
+  if (isState(col, v) && !col.ref) return;
   if (!TYPE_OK[col.type](v)) return problem(`${col.name}: expected ${col.type}, got ${JSON.stringify(v)}`);
   if (col.values && !col.values.includes(v)) return problem(`${col.name}: “${v}” is not one of the allowed values`);
   if (col.ref && !col.soft && !(col.allowUnknown && v === UNKNOWN)) {
@@ -294,6 +298,7 @@ function checkRow(table, row, ids, problem) {
       continue;
     }
     if (col.list) {
+      if (isState(col, v)) continue;
       if (!Array.isArray(v)) problem(`${col.name}: expected a list`);
       else v.forEach((x) => checkValue(col, x, ids, problem));
     } else checkValue(col, v, ids, problem);
@@ -305,14 +310,16 @@ function checkRow(table, row, ids, problem) {
 
 // Problems in the data: missing required fields, wrong types, values not allowed, references that don't resolve,
 // duplicates of unique columns. Fields the schema doesn't know are reported as 'info' (they are kept, never dropped).
+// Each problem: { table, at (path in the data), message, level: error | info, ref? (entry or relation it belongs to) }.
 export function checkData(data) {
   const out = [];
   const ids = indexIds(data);
-  const walk = (table, rows, where) => {
+  const walk = (table, rows, where, ref) => {
     const seen = new Map();
     rows.forEach((row, i) => {
       const at = `${where}[${row?.id ?? i}]`;
-      const problem = (message, level = 'error') => out.push({ table: table.name, at, message, level });
+      const rowRef = ref ?? (table.entry || table.name === 'relation' ? `${table.name}:${row?.id}` : undefined);
+      const problem = (message, level = 'error') => out.push({ table: table.name, at, message, level, ...(rowRef ? { ref: rowRef } : {}) });
       checkRow(table, row, ids, problem);
       for (const col of table.columns.filter((x) => x.unique)) {
         const key = String(get(row, col.field) ?? '').toLowerCase();
@@ -321,9 +328,9 @@ export function checkData(data) {
       }
       for (const child of TABLES.filter((t) => parentsOf(t).includes(table.name))) {
         const list = row?.[child.field];
-        if (list === undefined) continue;
+        if (list === undefined || list === UNKNOWN || list === NA) continue;
         if (!Array.isArray(list)) problem(`${child.field}: expected a list`);
-        else walk(child, list, `${at}.${child.field}`);
+        else walk(child, list, `${at}.${child.field}`, rowRef);
       }
     });
   };

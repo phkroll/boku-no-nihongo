@@ -3,6 +3,7 @@ import { COLLECTION, KINDS, UNKNOWN, getUnit, makeRef, newId, normalize, nowIso,
 import { migrate } from './migrate.js';
 import { findRelation } from './relations.js';
 import { targetKey } from './ratings.js';
+import { checkData } from './schema.js';
 
 // The file records its export date; the data only counts as backed up after markExported.
 export function exportJson(data, now = nowIso()) {
@@ -99,6 +100,8 @@ const clone = (v) => structuredClone(v);
 export function mergeImport(data, incomingRaw, { file = '', now = nowIso() } = {}) {
   if (incomingRaw?.version === 1) throw new Error('This file is from an older app version and cannot be added');
   const incoming = migrate(clone(incomingRaw));
+  const problemKey = (p) => `${p.level}|${p.at}|${p.message}`;
+  const before = new Set(checkData(data).map(problemKey));
   const record = { id: newId(), file, at: now };
   const report = { added: 0, updated: 0, skipped: 0, conflicts: [], duplicates: [], checks: [] };
   const unitMap = new Map(); // incoming ref → local ref
@@ -201,8 +204,10 @@ export function mergeImport(data, incomingRaw, { file = '', now = nowIso() } = {
     report.added += 1;
   }
 
-  record.report = { conflicts: report.conflicts, duplicates: report.duplicates, checks: report.checks };
   data.imports.push(record);
+  // Schema check: only the problems this import brought (problems already there are not repeated).
+  report.schema = checkData(data).filter((p) => !before.has(problemKey(p)));
+  record.report = { conflicts: report.conflicts, duplicates: report.duplicates, checks: report.checks, schema: report.schema };
   return report;
 }
 

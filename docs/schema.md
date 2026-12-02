@@ -3,6 +3,7 @@
 Generated from `js/model/schema.js` by `npm run schema`; do not edit by hand.
 Storage is one JSON object (IndexedDB); a table is a collection or a list inside a record. Keys are logical: references are ids or `kind:id` strings.
 `ENTRY` = any word, kanji, grammar point, sentence or note. `LIST` = array inside the row. Dotted line = matched by value, not by id.
+Any field except a key may also hold `"unknown"` (looked at, not known) or `"n/a"` (not applicable); absent = missing.
 
 ## Tables
 

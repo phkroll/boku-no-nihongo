@@ -93,3 +93,11 @@ test('UML diagram: a class per table, list attributes for plain reference lists,
   assert.match(uml, /Word \*-- "0\.\.\*" Meaning : meanings/);
   assert.match(uml, /class WordClass \{\n    <<enumeration>>/);
 });
+
+test('unknown and n/a are valid field states, also for lists', () => {
+  const { d, w } = sample();
+  w.writings = 'n/a';
+  w.suru = 'unknown';
+  w.verbGroup = 'n/a';
+  assert.deepEqual(errors(d), []);
+});

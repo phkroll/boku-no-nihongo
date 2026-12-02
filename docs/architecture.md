@@ -63,6 +63,7 @@ Full column list and diagram: `docs/schema.md` (generated).
 - Match by `id`, else natural key (kanji `char`; word writing + reading; grammar `title`; sentence `text`), else added
 - Scalars: incoming fills missing only; lists combined without duplicates; ratings appended; relations combined by type + members
 - Never deletes; contradictions and possible duplicates are reported, not resolved
+- Schema check (`checkData`) before and after: the report lists only the problems the import brought; unknown fields as info (kept)
 - Decks match by id, else name + source; members are linked to the matched units
 
 ## Anki import (`.apkg`)
